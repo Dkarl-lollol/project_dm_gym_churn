@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gym Churn Analytics — Group 5 | TFB3113 Data Mining</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0B2B26; --ink-2:#123832; --ink-soft:#1C3F39;
+    --teal:#1F9E89; --teal-bright:#2BC4A9; --teal-dim:#DCEFEC;
+    --bg:#F4F7F6; --surface:#FFFFFF; --border:#E1E8E6;
+    --risk:#E15554; --risk-dim:#FBE7E6; --warn:#E9A23B; --warn-dim:#FCF0DC;
+    --safe:#3AA655; --safe-dim:#E4F3E8; --muted:#5B6D68;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased;}
+  h1,h2,h3{font-family:'Space Grotesk',sans-serif;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+
+  /* ================= HEADER ================= */
+  header{background:linear-gradient(160deg, var(--ink) 0%, var(--ink-2) 100%); color:#fff; padding:30px 5vw 0;}
+  .header-top{display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:24px; padding-bottom:24px;}
+  .eyebrow{font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:var(--teal-bright); margin-bottom:10px; display:flex; align-items:center; gap:8px;}
+  .eyebrow::before{content:''; width:22px; height:2px; background:var(--teal-bright); display:inline-block;}
+  header h1{font-size:clamp(24px,3.2vw,36px); font-weight:600; line-height:1.12; max-width:560px;}
+  header p.sub{color:#AFC5C0; font-size:13.5px; margin-top:10px; max-width:520px; line-height:1.55;}
+
+  .vitals{display:flex; gap:0; border:1px solid rgba(255,255,255,0.14); border-radius:12px; overflow:hidden; backdrop-filter:blur(4px);}
+  .vital{padding:14px 22px; border-right:1px solid rgba(255,255,255,0.14); text-align:left; min-width:110px;}
+  .vital:last-child{border-right:none;}
+  .vital .v-num{font-family:'JetBrains Mono',monospace; font-size:22px; font-weight:700;}
+  .vital .v-lbl{font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:#AFC5C0; margin-top:3px;}
+  .vital.hot .v-num{color:#F58A88;}
+  .vital.ok .v-num{color:#7FDCA0;}
+
+  nav{display:flex; gap:2px; border-top:1px solid rgba(255,255,255,0.1); overflow-x:auto; scrollbar-width:none;}
+  nav::-webkit-scrollbar{display:none;}
+  nav button{background:none; border:none; color:#AFC5C0; font-family:'Space Grotesk',sans-serif; font-size:14px; font-weight:600; padding:15px 20px; cursor:pointer; white-space:nowrap; border-bottom:2px solid transparent; transition:color .15s;}
+  nav button:hover{color:#fff;}
+  nav button:focus-visible{outline:2px solid var(--teal-bright); outline-offset:-2px;}
+  nav button.active{color:#fff; border-bottom-color:var(--teal-bright);}
+
+  .pulse-divider{width:100%; height:26px; overflow:hidden; opacity:.5; background:var(--bg);}
+  .pulse-divider svg{width:100%; height:100%; display:block;}
+  .pulse-line{stroke:var(--teal); stroke-width:1.8; fill:none; stroke-dasharray:600; stroke-dashoffset:600; animation:draw 4s ease-in-out infinite;}
+  @keyframes draw{0%{stroke-dashoffset:600;}55%{stroke-dashoffset:0;}100%{stroke-dashoffset:-600;}}
+  @media (prefers-reduced-motion:reduce){.pulse-line{animation:none; stroke-dashoffset:0;} section.view.active{animation:none;}}
+
+  main{max-width:1200px; margin:0 auto; padding:38px 5vw 70px;}
+  section.view{display:none;}
+  section.view.active{display:block; animation:fadeIn .3s ease;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(5px);}to{opacity:1; transform:translateY(0);}}
+
+  .section-head{margin-bottom:26px;}
+  .section-head h2{font-size:21px; font-weight:600;}
+  .section-head p{color:var(--muted); font-size:13.5px; margin-top:6px; max-width:660px; line-height:1.6;}
+
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:18px;}
+  .grid-3{display:grid; grid-template-columns:repeat(3,1fr); gap:16px;}
+  @media(max-width:840px){.grid-2,.grid-3{grid-template-columns:1fr;}}
+
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:22px 24px; margin-bottom:18px;}
+  .card h3{font-size:14.5px; font-weight:600; margin-bottom:14px; display:flex; align-items:center; gap:8px;}
+  .card h3 .chip{font-family:'JetBrains Mono',monospace; font-size:10px; background:var(--teal-dim); color:var(--teal); padding:2px 8px; border-radius:20px; font-weight:700; letter-spacing:0.04em;}
+  .card canvas{max-height:270px;}
+  .insight{background:var(--teal-dim); border-left:3px solid var(--teal); padding:11px 15px; border-radius:0 8px 8px 0; font-size:13px; color:var(--ink-soft); margin-top:14px; line-height:1.55;}
+  .insight b{font-weight:600;}
+
+  /* ================= OVERVIEW ================= */
+  .stat-row{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:13px; margin-bottom:28px;}
+  .stat-card{background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:16px 18px;}
+  .stat-card .num{font-family:'JetBrains Mono',monospace; font-size:24px; font-weight:700;}
+  .stat-card .lbl{font-size:12px; color:var(--muted); margin-top:3px;}
+  .stat-card.risk .num{color:var(--risk);} .stat-card.safe .num{color:var(--safe);}
+
+  .pipeline{display:flex; flex-wrap:wrap; gap:0; align-items:center; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px 20px; margin-bottom:18px; font-size:12px;}
+  .pipe-step{display:flex; align-items:center; gap:8px; color:var(--ink-soft); font-weight:500;}
+  .pipe-step .p-num{font-family:'JetBrains Mono',monospace; background:var(--ink); color:#fff; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700;}
+  .pipe-arrow{color:var(--border); margin:0 12px; font-size:14px;}
+
+  /* ================= PREDICTOR ================= */
+  .predictor-wrap{display:grid; grid-template-columns:1fr 340px; gap:20px; align-items:start;}
+  @media(max-width:920px){.predictor-wrap{grid-template-columns:1fr;}}
+  .presets{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px;}
+  .preset-btn{border:1px solid var(--border); background:#fff; border-radius:20px; padding:7px 15px; font-size:12.5px; font-weight:600; color:var(--ink-soft); cursor:pointer; font-family:'Inter',sans-serif; transition:all .15s;}
+  .preset-btn:hover{border-color:var(--teal); color:var(--teal);}
+  .preset-btn.active{background:var(--ink); color:#fff; border-color:var(--ink);}
+
+  .field-grid{display:grid; grid-template-columns:1fr 1fr; gap:15px 20px;}
+  @media(max-width:560px){.field-grid{grid-template-columns:1fr;}}
+  .field{display:flex; flex-direction:column; gap:5px;}
+  .field label{font-size:12px; font-weight:600; color:var(--ink-soft); display:flex; justify-content:space-between; align-items:baseline;}
+  .field select,.field input[type=number]{border:1px solid var(--border); border-radius:8px; padding:8px 11px; font-family:'JetBrains Mono',monospace; font-size:13px; background:#fff; color:var(--ink);}
+  .field select:focus-visible, .field input:focus-visible{outline:2px solid var(--teal); outline-offset:1px;}
+  .field input[type=range]{width:100%; accent-color:var(--teal); cursor:pointer;}
+  .range-val{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--teal); font-weight:700;}
+
+  .result-panel{background:linear-gradient(165deg,var(--ink) 0%,var(--ink-2) 100%); border-radius:14px; padding:26px 24px; color:#fff; display:flex; flex-direction:column; align-items:center; text-align:center; position:sticky; top:16px;}
+  .gauge{position:relative; width:150px; height:150px; margin-bottom:14px;}
+  .gauge svg{transform:rotate(-90deg);}
+  .gauge-bg{fill:none; stroke:rgba(255,255,255,.12); stroke-width:11;}
+  .gauge-fg{fill:none; stroke-width:11; stroke-linecap:round; transition:stroke-dashoffset .5s ease, stroke .5s ease;}
+  .gauge-label{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
+  .gauge-label .pct{font-family:'JetBrains Mono',monospace; font-size:29px; font-weight:700; transition:color .5s;}
+  .gauge-label .txt{font-size:10px; color:#AFC5C0; text-transform:uppercase; letter-spacing:.1em; margin-top:2px;}
+  .verdict{font-family:'Space Grotesk',sans-serif; font-size:17px; font-weight:600; margin-bottom:5px; transition:color .5s;}
+  .verdict-sub{font-size:12px; color:#AFC5C0; line-height:1.55; margin-bottom:18px; min-height:48px;}
+  .factor-list{width:100%; text-align:left;}
+  .factor-list .flabel{color:#AFC5C0; text-transform:uppercase; letter-spacing:.08em; font-size:10px; margin-bottom:6px; font-weight:600;}
+  .factor{padding:7px 0; border-top:1px solid rgba(255,255,255,.1);}
+  .factor-head{display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;}
+  .factor .fname{color:#DCE8E5;}
+  .factor .fdir{font-family:'JetBrains Mono',monospace; font-weight:700; font-size:11px;}
+  .fdir.up{color:#F29E9C;} .fdir.down{color:#8FD9A8;}
+  .fbar{height:3px; border-radius:2px; background:rgba(255,255,255,.1); overflow:hidden;}
+  .fbar span{display:block; height:100%; border-radius:2px; transition:width .4s ease;}
+  .model-note{font-size:10.5px; color:#7E968F; margin-top:16px; font-family:'JetBrains Mono',monospace;}
+
+  /* ================= MODELS ================= */
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); padding:9px 13px; border-bottom:1px solid var(--border);}
+  td{padding:11px 13px; border-bottom:1px solid var(--border); font-family:'JetBrains Mono',monospace; font-weight:500;}
+  tr:last-child td{border-bottom:none;}
+  .model-name{font-family:'Inter',sans-serif !important; font-weight:600;}
+  .badge{display:inline-block; font-size:10px; padding:2px 9px; border-radius:20px; background:var(--safe-dim); color:var(--safe); font-family:'Inter',sans-serif; font-weight:700; margin-left:8px;}
+  .cm-grid{display:grid; grid-template-columns:auto 1fr 1fr; gap:4px; font-size:11.5px; align-items:center; margin-top:8px;}
+  .cm-cell{padding:12px 8px; border-radius:8px; text-align:center; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:15px;}
+  .cm-cell small{display:block; font-size:9.5px; font-weight:500; color:inherit; opacity:.75; font-family:'Inter',sans-serif; margin-top:2px;}
+  .cm-lbl{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; padding:0 6px; text-align:right;}
+  .cm-toplbl{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; text-align:center;}
+
+  /* ================= SEGMENTS ================= */
+  .seg-card{border:1px solid var(--border); border-radius:12px; padding:20px; background:#fff; border-top:4px solid var(--teal); display:flex; flex-direction:column;}
+  .seg-card.hot{border-top-color:var(--risk);}
+  .seg-card.warm{border-top-color:var(--warn);}
+  .seg-title{font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:15.5px;}
+  .seg-size{font-size:11.5px; color:var(--muted); margin:2px 0 13px; font-family:'JetBrains Mono',monospace;}
+  .seg-metric{display:flex; justify-content:space-between; font-size:12px; padding:5px 0; border-top:1px dashed var(--border);}
+  .seg-metric .v{font-family:'JetBrains Mono',monospace; font-weight:700;}
+  .churn-tag{display:inline-block; margin-top:13px; font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700; padding:5px 11px; border-radius:7px; align-self:flex-start;}
+  .seg-action{font-size:11.5px; color:var(--muted); margin-top:10px; line-height:1.5; border-top:1px solid var(--border); padding-top:10px;}
+  .seg-action b{color:var(--ink-soft);}
+
+  /* ================= RECOMMENDATIONS ================= */
+  .principle{background:var(--ink); color:#fff; border-radius:13px; padding:22px 26px; margin-bottom:22px; display:flex; align-items:center; gap:20px; flex-wrap:wrap;}
+  .principle .p-big{font-family:'Space Grotesk',sans-serif; font-size:22px; font-weight:700; white-space:nowrap;}
+  .principle .p-big em{color:var(--teal-bright); font-style:normal;}
+  .principle p{font-size:13px; color:#AFC5C0; line-height:1.55; flex:1; min-width:240px;}
+  .rec-card{background:#fff; border:1px solid var(--border); border-radius:12px; padding:20px 22px; margin-bottom:14px; display:grid; grid-template-columns:44px 1fr; gap:16px; align-items:start;}
+  .rec-num{font-family:'JetBrains Mono',monospace; font-weight:700; font-size:16px; background:var(--teal-dim); color:var(--teal); width:44px; height:44px; border-radius:11px; display:flex; align-items:center; justify-content:center;}
+  .rec-card h3{font-size:15px; margin-bottom:5px;}
+  .rec-card p{font-size:13px; color:var(--muted); line-height:1.6;}
+  .evidence{display:inline-block; font-family:'JetBrains Mono',monospace; font-size:10.5px; background:var(--bg); border:1px solid var(--border); color:var(--ink-soft); border-radius:6px; padding:3px 9px; margin:10px 6px 0 0; font-weight:600;}
+  .impact-card{background:var(--safe-dim); border:1px solid #C4E5CD; border-radius:12px; padding:20px 24px; font-size:13.5px; color:#1E5C31; line-height:1.65;}
+  .impact-card b{font-family:'JetBrains Mono',monospace;}
+
+  footer{text-align:center; padding:28px 20px; color:var(--muted); font-size:11.5px; border-top:1px solid var(--border); font-family:'JetBrains Mono',monospace; line-height:1.8;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div>
+      <span class="eyebrow">TFB3113 · Data Mining · Group 5 · May 2026</span>
+      <h1>Gym Member Churn<br>Analysis &amp; Prediction</h1>
+      <p class="sub">Interactive companion to the written report. Explore churn patterns, test the trained model on hypothetical members, compare classifiers, and browse the discovered member segments.</p>
+    </div>
+    <div class="vitals" role="group" aria-label="Dataset vital statistics">
+      <div class="vital"><div class="v-num mono">4,000</div><div class="v-lbl">Members</div></div>
+      <div class="vital ok"><div class="v-num mono">2,939</div><div class="v-lbl">Retained</div></div>
+      <div class="vital hot"><div class="v-num mono">1,061</div><div class="v-lbl">Churned</div></div>
+      <div class="vital hot"><div class="v-num mono">26.5%</div><div class="v-lbl">Churn Rate</div></div>
+    </div>
+  </div>
+  <nav id="tabs">
+    <button class="active" data-view="overview">Overview</button>
+    <button data-view="predictor">Churn Predictor</button>
+    <button data-view="models">Model Comparison</button>
+    <button data-view="segments">Member Segments</button>
+    <button data-view="recs">Recommendations</button>
+  </nav>
+</header>
+<div class="pulse-divider" aria-hidden="true"><svg viewBox="0 0 600 26" preserveAspectRatio="none">
+  <path class="pulse-line" d="M0,13 L60,13 L74,4 L88,22 L102,13 L160,13 L174,4 L188,22 L202,13 L260,13 L274,4 L288,22 L302,13 L360,13 L374,4 L388,22 L402,13 L460,13 L474,4 L488,22 L502,13 L560,13 L574,4 L588,22 L600,13"/>
+</svg></div>
+
+<main>
+
+<!-- ============ OVERVIEW ============ -->
+<section class="view active" id="overview">
+  <div class="section-head">
+    <h2>Dataset Overview &amp; Key Patterns</h2>
+    <p>Source: Kaggle — <i>Gym Customers Features and Churn</i> (Adrian Vinueza). Structured CSV, 4,000 member records, 13 features + 1 binary churn label. No missing values or duplicates were found during data quality checks.</p>
+  </div>
+
+  <div class="pipeline" aria-label="Methodology pipeline">
+    <div class="pipe-step"><span class="p-num">1</span>Data quality checks</div><span class="pipe-arrow">›</span>
+    <div class="pipe-step"><span class="p-num">2</span>EDA</div><span class="pipe-arrow">›</span>
+    <div class="pipe-step"><span class="p-num">3</span>Stratified 75/25 split + scaling</div><span class="pipe-arrow">›</span>
+    <div class="pipe-step"><span class="p-num">4</span>Classification × 3</div><span class="pipe-arrow">›</span>
+    <div class="pipe-step"><span class="p-num">5</span>K-Means (k=4)</div><span class="pipe-arrow">›</span>
+    <div class="pipe-step"><span class="p-num">6</span>Business insights</div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>Churn Rate by Contract Length <span class="chip">EDA</span></h3>
+      <canvas id="chartContract"></canvas>
+      <div class="insight"><b>1-month members churn at 42.3%</b> versus just 2.4% for annual members — a 17× difference. Commitment length is the strongest categorical churn signal in the dataset.</div>
+    </div>
+    <div class="card">
+      <h3>Churn Rate by Engagement Factor <span class="chip">EDA</span></h3>
+      <canvas id="chartCat"></canvas>
+      <div class="insight">Group classes, corporate partnerships, and friend referrals each roughly <b>halve churn risk</b>. Members with social or structural ties to the gym stay longer.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Behavioural Averages — Churned vs Retained <span class="chip">EDA</span></h3>
+    <canvas id="chartNum" style="max-height:300px;"></canvas>
+    <div class="insight">Churned members average just <b>~1 month of tenure</b> and <b>~1 visit per week</b> in their final month — half the attendance of retained members. Churn is decided early, and declining attendance is the visible warning sign.</div>
+  </div>
+</section>
+
+<!-- ============ PREDICTOR ============ -->
+<section class="view" id="predictor">
+  <div class="section-head">
+    <h2>Live Churn Predictor</h2>
+    <p>Runs the trained Logistic Regression model (91.9% test accuracy) directly in the browser using its fitted coefficients — no server involved. Adjust the member profile or load a preset, and the churn probability updates instantly.</p>
+  </div>
+
+  <div class="presets" id="presets" role="group" aria-label="Example member presets">
+    <button class="preset-btn" data-preset="average">Average member</button>
+    <button class="preset-btn" data-preset="loyal">Loyal regular</button>
+    <button class="preset-btn" data-preset="churner">Typical churner</button>
+    <button class="preset-btn" data-preset="newbie">Brand-new joiner</button>
+  </div>
+
+  <div class="predictor-wrap">
+    <div class="card" style="margin-bottom:0;">
+      <h3>Member Profile</h3>
+      <div class="field-grid" id="fieldGrid"></div>
+    </div>
+
+    <div class="result-panel">
+      <div class="gauge">
+        <svg width="150" height="150" viewBox="0 0 150 150" aria-hidden="true">
+          <circle class="gauge-bg" cx="75" cy="75" r="62"></circle>
+          <circle class="gauge-fg" id="gaugeFg" cx="75" cy="75" r="62" stroke="#3AA655" stroke-dasharray="389.6" stroke-dashoffset="389.6"></circle>
+        </svg>
+        <div class="gauge-label"><div class="pct" id="gaugePct">0%</div><div class="txt">churn risk</div></div>
+      </div>
+      <div class="verdict" id="verdictText">Low Risk</div>
+      <div class="verdict-sub" id="verdictSub"></div>
+      <div class="factor-list">
+        <div class="flabel">Top factors for this prediction</div>
+        <div id="factorList"></div>
+      </div>
+      <div class="model-note">model: logistic regression · z = β₀ + Σβᵢxᵢ · σ(z)</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MODELS ============ -->
+<section class="view" id="models">
+  <div class="section-head">
+    <h2>Classification Model Comparison</h2>
+    <p>Three classifiers trained on a stratified 75/25 train-test split (3,000 train / 1,000 test). Features were standardised for Logistic Regression; tree-based models used raw features. Baseline to beat: always predicting "stay" gives 73.5% accuracy but catches zero churners.</p>
+  </div>
+
+  <div class="card"><table id="modelTable" aria-label="Model performance metrics"></table></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>Metric Comparison <span class="chip">TEST SET</span></h3>
+      <canvas id="chartModels"></canvas>
+    </div>
+    <div class="card">
+      <h3>Feature Importance <span class="chip">RANDOM FOREST</span></h3>
+      <canvas id="chartImportance"></canvas>
+      <div class="insight"><b>Lifetime</b> and <b>recent attendance</b> dominate. Behaviour beats demographics — the gym should watch what members <i>do</i>, not who they are.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Confusion Matrices <span class="chip">1,000 TEST MEMBERS</span></h3>
+    <div class="grid-3" id="cmGrid"></div>
+    <div class="insight">Reading the matrices: all three models correctly flag around <b>80% of actual churners</b> (recall) before they leave — a real intervention window for the retention team, with few false alarms.</div>
+  </div>
+</section>
+
+<!-- ============ SEGMENTS ============ -->
+<section class="view" id="segments">
+  <div class="section-head">
+    <h2>Member Segments — K-Means Clustering</h2>
+    <p>Unsupervised segmentation on all 13 standardised features. The churn label was <b>excluded</b> from clustering and only used afterwards to profile each segment's risk. k=4 was selected using the elbow method, supported by silhouette scores and business interpretability.</p>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>Elbow Method <span class="chip">WCSS / INERTIA</span></h3>
+      <canvas id="chartElbow"></canvas>
+    </div>
+    <div class="card">
+      <h3>Silhouette Score by k</h3>
+      <canvas id="chartSil"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Segments in 2D <span class="chip">PCA PROJECTION · 600-MEMBER SAMPLE</span></h3>
+    <canvas id="chartScatter" style="max-height:340px;"></canvas>
+    <div class="insight">The first two principal components explain ~35% of total variance — clusters overlap in 2D (consistent with the moderate silhouette of 0.134) yet clearly differ in churn behaviour, which is what matters for targeting.</div>
+  </div>
+
+  <div class="grid-3" id="segGrid" style="grid-template-columns:repeat(auto-fit,minmax(235px,1fr));"></div>
+</section>
+
+<!-- ============ RECOMMENDATIONS ============ -->
+<section class="view" id="recs">
+  <div class="section-head">
+    <h2>Business Insights &amp; Recommendations</h2>
+    <p>Five actions the gym should take, each traced directly to evidence from the analysis. This is the "so what" of the project.</p>
+  </div>
+
+  <div class="principle">
+    <div class="p-big">Insight <em>&gt;</em> Accuracy</div>
+    <p>The value of this project is not the 92% model accuracy — it is knowing <b>which members</b> to save, <b>when</b> to act (the first 60 days), and <b>what</b> actually retains them (commitment + community).</p>
+  </div>
+
+  <div id="recList"></div>
+
+  <div class="impact-card">
+    <b>Estimated impact:</b> the High-Risk New Members segment holds <b>1,470 members churning at ~56%</b>. Cutting that rate by just 10 percentage points retains <b>~147 members per cycle</b> — recurring revenue protected at a fraction of the cost of acquiring 147 new members, since retention is widely cheaper than acquisition.
+  </div>
+</section>
+
+</main>
+
+<footer>
+  Group 5 — Danish Haikal · Izzul Aiman · Adam Haris · Ezamuddin · Akid Man<br>
+  TFB3113 Data Mining · Lecturer: Muhammad Hamza Azam · Universiti Teknologi PETRONAS
+</footer>
+
+<script>
+/* ======================= DATA (extracted from trained models) ======================= */
+const MODEL = {
+  columns:["gender","Near_Location","Partner","Promo_friends","Phone","Contract_period","Group_visits","Age","Avg_additional_charges_total","Month_to_end_contract","Lifetime","Avg_class_frequency_total","Avg_class_frequency_current_month"],
+  coef:[0.01537,-0.01997,-0.06609,-0.25309,-0.0336,-0.63445,-0.40212,-1.20833,-0.58722,-0.63007,-3.71887,3.07886,-4.17912],
+  intercept:-3.74155,
+  mean:[0.508,0.842,0.48033,0.30233,0.904,4.57033,0.41167,29.19333,146.52667,4.244,3.744,1.88076,1.76572],
+  scale:[0.49994,0.36474,0.49961,0.45927,0.29459,4.50626,0.49214,3.28399,95.93763,4.16891,3.71633,0.97615,1.05944]
+};
+const METRICS = {
+  "Logistic Regression":{accuracy:.919,precision:.868,recall:.819,f1:.843,cm:[[702,33],[48,217]]},
+  "Decision Tree":{accuracy:.903,precision:.831,recall:.796,f1:.813,cm:[[692,43],[54,211]]},
+  "Random Forest":{accuracy:.919,precision:.877,recall:.808,f1:.841,cm:[[705,30],[51,214]]}
+};
+const IMPORTANCE = {"Lifetime":.2741,"Avg_class_frequency_current_month":.1714,"Avg_class_frequency_total":.1338,"Age":.1296,"Avg_additional_charges_total":.0854,"Month_to_end_contract":.0753,"Contract_period":.0617,"Group_visits":.0185,"gender":.0121,"Partner":.0114,"Promo_friends":.0103,"Near_Location":.0102,"Phone":.0062};
+const CLUSTERS = [
+  {id:0,Churn:.56,Contract_period:1.89,Lifetime:2.22,Freq:0.95,Age:28.03,Spend:129.64,Group:.29,Promo:.19,Size:1470},
+  {id:1,Churn:.03,Contract_period:10.69,Lifetime:4.72,Freq:1.98,Age:29.9,Spend:161.1,Group:.53,Promo:.57,Size:1082},
+  {id:2,Churn:.09,Contract_period:2.39,Lifetime:4.71,Freq:2.7,Age:30.02,Spend:157.47,Group:.45,Promo:.2,Size:1062},
+  {id:3,Churn:.27,Contract_period:4.78,Lifetime:3.94,Freq:1.72,Age:29.3,Spend:144.21,Group:.43,Promo:.31,Size:386}
+];
+const ELBOW = [{"k":2,"inertia":43975,"silhouette":0.165},{"k":3,"inertia":40165,"silhouette":0.126},{"k":4,"inertia":37258,"silhouette":0.134},{"k":5,"inertia":35434,"silhouette":0.128},{"k":6,"inertia":33057,"silhouette":0.126},{"k":7,"inertia":31833,"silhouette":0.135},{"k":8,"inertia":30588,"silhouette":0.127}];
+const SCATTER = [{"x":0.31,"y":0.07,"c":2},{"x":-0.17,"y":-0.25,"c":0},{"x":-0.87,"y":1.77,"c":2},{"x":-1.1,"y":1.66,"c":2},{"x":-1.15,"y":0.69,"c":3},{"x":-1.17,"y":-0.18,"c":3},{"x":-0.51,"y":0.97,"c":2},{"x":-1.26,"y":0.89,"c":0},{"x":2.68,"y":-1.47,"c":1},{"x":-2.23,"y":0.21,"c":0},{"x":-2.56,"y":-0.86,"c":0},{"x":-0.48,"y":1.73,"c":2},{"x":-2.05,"y":-0.73,"c":0},{"x":-2.15,"y":-0.44,"c":0},{"x":2.44,"y":1.03,"c":3},{"x":-1.71,"y":0.73,"c":0},{"x":-1.38,"y":-0.11,"c":0},{"x":-1.76,"y":0.2,"c":0},{"x":1.48,"y":-2.93,"c":1},{"x":-1.87,"y":0.45,"c":3},{"x":1.19,"y":1.65,"c":2},{"x":0.48,"y":0.08,"c":2},{"x":-0.39,"y":0.02,"c":2},{"x":0.07,"y":-0.66,"c":0},{"x":-0.74,"y":-0.24,"c":0},{"x":1.48,"y":-2.1,"c":3},{"x":-1.8,"y":0.36,"c":0},{"x":3.24,"y":0.4,"c":1},{"x":-0.86,"y":0.19,"c":3},{"x":2.3,"y":-1.44,"c":1},{"x":-0.43,"y":-0.89,"c":0},{"x":2.54,"y":-1.92,"c":1},{"x":-1.96,"y":0.71,"c":0},{"x":1.44,"y":0.84,"c":2},{"x":-0.69,"y":2.55,"c":2},{"x":-0.18,"y":-1.16,"c":0},{"x":-1.44,"y":-0.58,"c":0},{"x":0.42,"y":-2.36,"c":1},{"x":-2.59,"y":-0.77,"c":0},{"x":0.15,"y":-0.17,"c":0},{"x":-1.38,"y":-0.08,"c":0},{"x":-0.86,"y":1.98,"c":2},{"x":2.28,"y":-0.28,"c":1},{"x":-1.15,"y":1.21,"c":2},{"x":2.71,"y":2.46,"c":2},{"x":0.02,"y":-0.0,"c":3},{"x":-0.55,"y":-0.93,"c":0},{"x":-1.6,"y":0.65,"c":0},{"x":3.06,"y":-0.89,"c":1},{"x":-0.74,"y":1.8,"c":2},{"x":-2.0,"y":-0.56,"c":0},{"x":1.46,"y":-0.33,"c":1},{"x":0.3,"y":1.85,"c":2},{"x":0.77,"y":-2.53,"c":1},{"x":-0.63,"y":1.65,"c":2},{"x":-2.52,"y":-0.84,"c":0},{"x":3.04,"y":-1.01,"c":1},{"x":-0.81,"y":0.32,"c":0},{"x":1.91,"y":0.6,"c":1},{"x":0.83,"y":-0.77,"c":3},{"x":-0.07,"y":2.22,"c":2},{"x":1.96,"y":0.18,"c":1},{"x":1.05,"y":-1.41,"c":1},{"x":-1.57,"y":-2.42,"c":0},{"x":2.13,"y":0.37,"c":1},{"x":0.9,"y":2.77,"c":2},{"x":-0.76,"y":1.81,"c":2},{"x":-1.77,"y":-0.23,"c":0},{"x":-0.48,"y":0.48,"c":2},{"x":0.25,"y":0.95,"c":2},{"x":-1.25,"y":-2.0,"c":0},{"x":-0.86,"y":1.09,"c":2},{"x":0.81,"y":-2.0,"c":1},{"x":-0.89,"y":-1.39,"c":0},{"x":0.45,"y":1.63,"c":2},{"x":-0.62,"y":-0.52,"c":0},{"x":-0.89,"y":0.44,"c":2},{"x":-0.72,"y":-1.39,"c":0},{"x":-1.58,"y":-0.88,"c":0},{"x":-0.64,"y":2.85,"c":2},{"x":0.45,"y":-1.1,"c":1},{"x":1.53,"y":-1.98,"c":1},{"x":0.4,"y":-1.4,"c":1},{"x":-0.89,"y":0.74,"c":2},{"x":1.81,"y":0.43,"c":1},{"x":2.18,"y":-2.29,"c":1},{"x":3.33,"y":0.19,"c":1},{"x":1.83,"y":0.28,"c":1},{"x":0.91,"y":-1.41,"c":1},{"x":-1.37,"y":-0.66,"c":0},{"x":-0.24,"y":1.39,"c":2},{"x":-2.06,"y":-1.39,"c":0},{"x":0.79,"y":1.27,"c":2},{"x":-1.12,"y":1.76,"c":2},{"x":-1.78,"y":-0.59,"c":0},{"x":-2.01,"y":0.83,"c":0},{"x":1.25,"y":3.98,"c":2},{"x":1.56,"y":-1.86,"c":1},{"x":-0.37,"y":-0.5,"c":0},{"x":1.56,"y":0.14,"c":1},{"x":1.78,"y":-3.4,"c":1},{"x":0.49,"y":2.11,"c":2},{"x":1.51,"y":-2.17,"c":1},{"x":-1.43,"y":-1.91,"c":0},{"x":-1.61,"y":-0.41,"c":0},{"x":2.08,"y":-0.4,"c":1},{"x":3.65,"y":0.2,"c":1},{"x":-0.85,"y":2.98,"c":2},{"x":3.23,"y":-0.19,"c":1},{"x":-1.1,"y":-0.65,"c":0},{"x":-1.63,"y":-1.82,"c":0},{"x":-0.89,"y":-0.31,"c":0},{"x":1.78,"y":-0.89,"c":1},{"x":0.87,"y":0.74,"c":2},{"x":-1.56,"y":-0.51,"c":3},{"x":4.6,"y":1.67,"c":1},{"x":-0.51,"y":-2.0,"c":0},{"x":0.31,"y":-1.66,"c":1},{"x":1.29,"y":-1.16,"c":1},{"x":0.1,"y":-0.71,"c":0},{"x":0.52,"y":-0.95,"c":1},{"x":-0.39,"y":1.99,"c":2},{"x":-0.6,"y":-0.09,"c":0},{"x":-0.08,"y":0.24,"c":2},{"x":-2.34,"y":-1.47,"c":0},{"x":2.02,"y":0.18,"c":1},{"x":-0.06,"y":1.74,"c":2},{"x":-1.21,"y":1.08,"c":2},{"x":3.07,"y":-0.22,"c":1},{"x":-0.58,"y":2.36,"c":2},{"x":-2.08,"y":-1.39,"c":0},{"x":1.31,"y":-3.01,"c":1},{"x":2.7,"y":-1.28,"c":1},{"x":0.28,"y":0.31,"c":2},{"x":-1.24,"y":1.39,"c":2},{"x":0.14,"y":2.62,"c":2},{"x":-0.27,"y":1.66,"c":2},{"x":-0.98,"y":0.09,"c":0},{"x":0.68,"y":1.51,"c":2},{"x":-1.46,"y":1.61,"c":2},{"x":-1.73,"y":-0.34,"c":0},{"x":-0.64,"y":0.94,"c":2},{"x":3.35,"y":0.9,"c":1},{"x":0.02,"y":-0.93,"c":3},{"x":-0.73,"y":-0.59,"c":3},{"x":-0.27,"y":2.55,"c":3},{"x":2.91,"y":-2.19,"c":1},{"x":1.48,"y":0.89,"c":1},{"x":2.62,"y":-1.75,"c":1},{"x":-0.8,"y":1.4,"c":2},{"x":-1.82,"y":-1.49,"c":0},{"x":-0.98,"y":-0.45,"c":0},{"x":-0.68,"y":-1.02,"c":3},{"x":-1.72,"y":-1.2,"c":0},{"x":-0.21,"y":-0.28,"c":0},{"x":1.48,"y":-1.06,"c":1},{"x":-0.21,"y":2.63,"c":2},{"x":-0.38,"y":-0.78,"c":0},{"x":-1.4,"y":0.4,"c":0},{"x":-0.36,"y":0.33,"c":2},{"x":-0.51,"y":0.87,"c":2},{"x":-1.13,"y":-2.62,"c":0},{"x":-1.8,"y":-0.48,"c":0},{"x":0.57,"y":-0.3,"c":2},{"x":-0.3,"y":-1.8,"c":0},{"x":-0.59,"y":1.34,"c":2},{"x":-0.66,"y":0.72,"c":2},{"x":1.53,"y":-0.38,"c":1},{"x":0.38,"y":3.5,"c":2},{"x":-2.61,"y":-0.24,"c":0},{"x":2.24,"y":-1.45,"c":1},{"x":-0.53,"y":0.83,"c":2},{"x":1.93,"y":0.47,"c":1},{"x":0.82,"y":-2.07,"c":1},{"x":-0.63,"y":3.24,"c":2},{"x":-1.45,"y":-0.58,"c":0},{"x":1.81,"y":2.66,"c":2},{"x":3.04,"y":-1.13,"c":1},{"x":1.59,"y":-0.86,"c":1},{"x":0.64,"y":0.63,"c":2},{"x":-2.4,"y":-1.35,"c":0},{"x":-1.3,"y":0.81,"c":0},{"x":-0.04,"y":-0.08,"c":0},{"x":-2.79,"y":-0.16,"c":0},{"x":1.61,"y":-1.85,"c":1},{"x":1.06,"y":0.64,"c":2},{"x":-0.59,"y":-1.52,"c":0},{"x":-1.33,"y":0.59,"c":0},{"x":-1.14,"y":1.36,"c":2},{"x":1.52,"y":2.09,"c":2},{"x":-2.84,"y":-1.35,"c":0},{"x":-0.7,"y":1.76,"c":2},{"x":1.29,"y":-2.6,"c":1},{"x":-0.48,"y":1.63,"c":2},{"x":-1.08,"y":1.21,"c":2},{"x":-2.03,"y":-0.45,"c":0},{"x":-2.59,"y":-0.81,"c":0},{"x":-1.57,"y":-0.05,"c":0},{"x":-0.59,"y":2.14,"c":2},{"x":-0.34,"y":-0.04,"c":0},{"x":-1.62,"y":0.15,"c":0},{"x":0.05,"y":-3.03,"c":0},{"x":-1.37,"y":-1.96,"c":0},{"x":-1.52,"y":1.03,"c":0},{"x":0.53,"y":-2.0,"c":1},{"x":-1.14,"y":1.0,"c":2},{"x":-1.14,"y":0.12,"c":0},{"x":-0.14,"y":-0.99,"c":0},{"x":0.87,"y":1.71,"c":2},{"x":0.23,"y":-1.71,"c":0},{"x":1.32,"y":-2.98,"c":3},{"x":-0.4,"y":-0.52,"c":0},{"x":2.23,"y":0.63,"c":1},{"x":-0.96,"y":0.46,"c":0},{"x":1.77,"y":0.14,"c":1},{"x":0.04,"y":-2.46,"c":3},{"x":1.18,"y":0.77,"c":2},{"x":-0.79,"y":1.8,"c":2},{"x":0.75,"y":3.52,"c":2},{"x":0.85,"y":1.96,"c":2},{"x":-0.28,"y":-0.34,"c":0},{"x":3.17,"y":-0.12,"c":1},{"x":0.61,"y":1.59,"c":2},{"x":-1.57,"y":-1.07,"c":0},{"x":-0.0,"y":2.25,"c":2},{"x":0.39,"y":-0.07,"c":1},{"x":-1.54,"y":0.07,"c":0},{"x":1.49,"y":-2.75,"c":1},{"x":1.57,"y":2.45,"c":2},{"x":-0.8,"y":0.47,"c":2},{"x":-1.94,"y":-0.91,"c":0},{"x":-0.49,"y":2.69,"c":2},{"x":-1.94,"y":-0.56,"c":0},{"x":0.39,"y":0.35,"c":2},{"x":0.71,"y":1.67,"c":2},{"x":-1.98,"y":0.21,"c":0},{"x":0.11,"y":0.62,"c":2},{"x":-2.76,"y":-0.76,"c":0},{"x":3.16,"y":-0.24,"c":1},{"x":2.4,"y":-2.02,"c":1},{"x":-1.61,"y":0.89,"c":3},{"x":-1.98,"y":-0.34,"c":0},{"x":1.89,"y":0.14,"c":1},{"x":2.32,"y":0.61,"c":1},{"x":1.36,"y":-1.61,"c":1},{"x":-0.78,"y":-0.94,"c":0},{"x":2.37,"y":-1.3,"c":1},{"x":1.36,"y":-0.0,"c":1},{"x":-0.19,"y":0.62,"c":2},{"x":-1.83,"y":-0.7,"c":0},{"x":1.51,"y":-0.91,"c":1},{"x":0.43,"y":-1.77,"c":1},{"x":0.76,"y":1.08,"c":2},{"x":0.18,"y":1.39,"c":2},{"x":-0.37,"y":1.14,"c":2},{"x":2.27,"y":-1.48,"c":1},{"x":2.67,"y":1.31,"c":1},{"x":2.64,"y":-1.26,"c":1},{"x":-1.12,"y":-1.06,"c":0},{"x":-2.49,"y":-0.8,"c":0},{"x":-2.67,"y":-0.81,"c":0},{"x":-1.96,"y":-1.11,"c":3},{"x":-0.18,"y":-1.16,"c":0},{"x":-1.37,"y":0.77,"c":0},{"x":-0.74,"y":-1.27,"c":0},{"x":0.37,"y":0.6,"c":3},{"x":1.19,"y":-0.43,"c":1},{"x":-0.64,"y":1.58,"c":2},{"x":3.52,"y":0.87,"c":1},{"x":-0.36,"y":2.08,"c":2},{"x":0.55,"y":1.36,"c":2},{"x":1.21,"y":-0.73,"c":1},{"x":-0.47,"y":-0.57,"c":0},{"x":-2.19,"y":-0.39,"c":0},{"x":-1.73,"y":-1.03,"c":0},{"x":0.49,"y":-1.8,"c":1},{"x":0.59,"y":-0.75,"c":1},{"x":1.99,"y":1.83,"c":2},{"x":0.71,"y":1.71,"c":2},{"x":-0.4,"y":2.46,"c":2},{"x":2.18,"y":0.39,"c":1},{"x":0.81,"y":-1.77,"c":1},{"x":-1.27,"y":0.3,"c":0},{"x":-1.85,"y":-0.73,"c":0},{"x":1.64,"y":0.93,"c":2},{"x":-2.92,"y":-1.33,"c":0},{"x":-2.75,"y":-1.39,"c":0},{"x":2.11,"y":-0.28,"c":1},{"x":-0.48,"y":-1.73,"c":0},{"x":0.29,"y":0.91,"c":2},{"x":-0.75,"y":1.9,"c":2},{"x":-1.21,"y":1.82,"c":2},{"x":0.8,"y":1.76,"c":2},{"x":1.47,"y":2.56,"c":2},{"x":2.88,"y":0.38,"c":1},{"x":-0.97,"y":0.71,"c":2},{"x":2.0,"y":-1.09,"c":1},{"x":-0.87,"y":-1.81,"c":0},{"x":-2.0,"y":-0.17,"c":0},{"x":-0.65,"y":-0.39,"c":0},{"x":-1.48,"y":-0.3,"c":0},{"x":-0.02,"y":-0.22,"c":0},{"x":-0.12,"y":1.99,"c":2},{"x":1.33,"y":1.46,"c":2},{"x":-0.08,"y":-1.18,"c":0},{"x":-1.41,"y":0.15,"c":0},{"x":-1.0,"y":0.55,"c":0},{"x":-3.47,"y":-1.23,"c":0},{"x":-1.32,"y":-0.0,"c":0},{"x":-1.4,"y":0.29,"c":0},{"x":0.08,"y":-0.98,"c":0},{"x":0.13,"y":-0.32,"c":0},{"x":0.68,"y":-1.14,"c":1},{"x":-0.06,"y":-0.57,"c":0},{"x":-0.74,"y":1.81,"c":2},{"x":2.47,"y":1.52,"c":2},{"x":-2.02,"y":1.13,"c":0},{"x":-2.35,"y":0.33,"c":0},{"x":-1.0,"y":-2.04,"c":0},{"x":3.2,"y":0.98,"c":1},{"x":-2.82,"y":-0.51,"c":0},{"x":2.18,"y":0.11,"c":1},{"x":2.4,"y":0.75,"c":1},{"x":1.83,"y":2.0,"c":2},{"x":-1.89,"y":-0.03,"c":0},{"x":2.0,"y":0.31,"c":1},{"x":0.64,"y":0.98,"c":2},{"x":2.46,"y":0.19,"c":1},{"x":0.22,"y":-2.48,"c":1},{"x":-1.89,"y":-0.68,"c":0},{"x":1.64,"y":0.24,"c":1},{"x":2.44,"y":-1.62,"c":1},{"x":-0.66,"y":-0.59,"c":0},{"x":-0.68,"y":1.05,"c":2},{"x":1.63,"y":-2.98,"c":3},{"x":0.19,"y":0.68,"c":2},{"x":1.01,"y":0.27,"c":1},{"x":-0.34,"y":1.56,"c":2},{"x":0.67,"y":-0.54,"c":1},{"x":-0.0,"y":-2.33,"c":0},{"x":0.69,"y":0.68,"c":2},{"x":-0.16,"y":0.6,"c":2},{"x":-0.74,"y":1.23,"c":2},{"x":-1.87,"y":0.31,"c":0},{"x":-1.16,"y":-0.47,"c":0},{"x":-1.22,"y":0.54,"c":0},{"x":2.49,"y":1.7,"c":2},{"x":-0.31,"y":1.92,"c":2},{"x":1.78,"y":1.34,"c":1},{"x":-1.24,"y":0.47,"c":0},{"x":-0.13,"y":0.81,"c":2},{"x":3.03,"y":0.98,"c":1},{"x":-1.62,"y":-0.43,"c":0},{"x":-2.2,"y":-0.71,"c":3},{"x":-0.49,"y":0.13,"c":0},{"x":-2.1,"y":-1.16,"c":3},{"x":-1.43,"y":-1.3,"c":0},{"x":2.46,"y":-2.02,"c":1},{"x":-0.4,"y":-1.8,"c":0},{"x":-0.55,"y":-2.24,"c":0},{"x":-0.6,"y":0.95,"c":2},{"x":-1.91,"y":1.3,"c":0},{"x":-1.65,"y":-0.31,"c":0},{"x":0.04,"y":-0.0,"c":2},{"x":-0.36,"y":-2.88,"c":0},{"x":0.29,"y":-1.83,"c":1},{"x":-1.31,"y":1.32,"c":3},{"x":-1.3,"y":-0.33,"c":0},{"x":2.21,"y":3.87,"c":2},{"x":1.38,"y":0.12,"c":3},{"x":-0.69,"y":0.45,"c":2},{"x":-0.07,"y":3.39,"c":2},{"x":0.33,"y":0.22,"c":2},{"x":1.27,"y":0.63,"c":2},{"x":-0.24,"y":-1.97,"c":0},{"x":-0.1,"y":-1.06,"c":0},{"x":-1.63,"y":0.48,"c":0},{"x":-0.05,"y":0.56,"c":2},{"x":1.52,"y":-0.77,"c":1},{"x":0.19,"y":-0.79,"c":3},{"x":-0.94,"y":0.85,"c":2},{"x":1.65,"y":-3.04,"c":1},{"x":-1.04,"y":-0.17,"c":0},{"x":-2.79,"y":-1.25,"c":0},{"x":1.64,"y":-0.21,"c":3},{"x":1.39,"y":1.72,"c":2},{"x":-2.43,"y":-0.87,"c":0},{"x":-1.48,"y":-0.42,"c":0},{"x":-0.25,"y":-2.84,"c":0},{"x":1.07,"y":2.28,"c":2},{"x":-1.59,"y":0.62,"c":0},{"x":-0.51,"y":1.37,"c":2},{"x":-2.01,"y":0.1,"c":3},{"x":-2.43,"y":0.48,"c":0},{"x":-1.43,"y":-0.53,"c":0},{"x":1.35,"y":0.94,"c":1},{"x":-1.19,"y":0.44,"c":0},{"x":0.29,"y":1.29,"c":2},{"x":2.45,"y":0.62,"c":1},{"x":2.27,"y":-0.08,"c":1},{"x":0.28,"y":1.4,"c":2},{"x":0.36,"y":0.11,"c":2},{"x":-1.31,"y":0.21,"c":0},{"x":-0.38,"y":0.62,"c":2},{"x":2.49,"y":-0.4,"c":1},{"x":-1.64,"y":-1.0,"c":0},{"x":-1.21,"y":1.24,"c":2},{"x":-1.43,"y":0.8,"c":3},{"x":1.63,"y":-0.92,"c":1},{"x":1.06,"y":-1.42,"c":1},{"x":0.2,"y":0.12,"c":2},{"x":-0.27,"y":1.61,"c":2},{"x":-0.9,"y":-1.67,"c":0},{"x":-1.26,"y":-1.8,"c":0},{"x":0.95,"y":-0.15,"c":2},{"x":2.02,"y":0.7,"c":1},{"x":-0.22,"y":1.09,"c":2},{"x":-0.71,"y":1.88,"c":2},{"x":1.23,"y":-0.37,"c":1},{"x":-0.05,"y":1.27,"c":3},{"x":0.34,"y":-0.51,"c":1},{"x":3.55,"y":0.65,"c":1},{"x":-2.49,"y":-0.08,"c":0},{"x":-0.39,"y":-0.87,"c":3},{"x":-1.56,"y":-1.4,"c":0},{"x":3.65,"y":0.75,"c":1},{"x":1.41,"y":2.66,"c":2},{"x":-1.87,"y":-0.02,"c":0},{"x":0.82,"y":1.55,"c":2},{"x":0.88,"y":1.0,"c":2},{"x":0.24,"y":-0.35,"c":2},{"x":3.78,"y":4.15,"c":2},{"x":-0.31,"y":1.65,"c":2},{"x":-1.63,"y":0.29,"c":0},{"x":-1.26,"y":0.38,"c":0},{"x":0.17,"y":0.89,"c":2},{"x":1.43,"y":0.53,"c":1},{"x":0.31,"y":-0.7,"c":1},{"x":-1.57,"y":-0.55,"c":0},{"x":-0.76,"y":-0.17,"c":0},{"x":-0.57,"y":1.98,"c":2},{"x":2.23,"y":-2.6,"c":1},{"x":-1.52,"y":-1.96,"c":0},{"x":2.5,"y":-2.38,"c":1},{"x":-2.05,"y":-0.6,"c":0},{"x":-2.45,"y":-0.41,"c":0},{"x":3.57,"y":-0.4,"c":1},{"x":1.29,"y":0.08,"c":1},{"x":-0.42,"y":-1.93,"c":0},{"x":1.46,"y":2.03,"c":2},{"x":-2.57,"y":-0.14,"c":0},{"x":-1.19,"y":1.66,"c":2},{"x":-1.2,"y":-1.25,"c":0},{"x":-2.14,"y":-1.94,"c":0},{"x":-2.48,"y":-0.83,"c":0},{"x":-0.39,"y":0.98,"c":2},{"x":1.13,"y":-0.37,"c":1},{"x":-1.89,"y":0.46,"c":0},{"x":-0.05,"y":0.45,"c":2},{"x":-0.66,"y":1.01,"c":2},{"x":-0.21,"y":-0.75,"c":0},{"x":0.55,"y":0.86,"c":2},{"x":3.3,"y":1.21,"c":1},{"x":0.5,"y":-0.67,"c":2},{"x":-0.59,"y":2.61,"c":2},{"x":0.53,"y":-0.06,"c":2},{"x":2.58,"y":2.04,"c":2},{"x":-1.39,"y":0.19,"c":0},{"x":1.85,"y":-2.29,"c":1},{"x":1.55,"y":-0.76,"c":1},{"x":1.27,"y":1.27,"c":3},{"x":-0.86,"y":0.05,"c":0},{"x":0.57,"y":-0.22,"c":1},{"x":0.86,"y":0.75,"c":2},{"x":-0.68,"y":1.16,"c":2},{"x":0.4,"y":3.12,"c":3},{"x":2.44,"y":0.34,"c":1},{"x":-0.15,"y":-1.82,"c":0},{"x":-0.14,"y":-1.85,"c":0},{"x":1.58,"y":-0.99,"c":1},{"x":-2.43,"y":-1.28,"c":3},{"x":3.33,"y":0.84,"c":1},{"x":-2.57,"y":-1.04,"c":0},{"x":2.55,"y":-1.23,"c":1},{"x":4.3,"y":0.85,"c":1},{"x":0.78,"y":-0.88,"c":3},{"x":-1.58,"y":0.54,"c":0},{"x":0.36,"y":-1.18,"c":1},{"x":1.91,"y":-0.3,"c":1},{"x":-0.81,"y":0.49,"c":0},{"x":0.39,"y":1.71,"c":2},{"x":0.89,"y":-0.34,"c":1},{"x":-2.23,"y":-0.89,"c":0},{"x":1.76,"y":0.67,"c":1},{"x":0.33,"y":-0.99,"c":1},{"x":-1.9,"y":-0.8,"c":0},{"x":2.13,"y":-2.64,"c":1},{"x":2.55,"y":-0.92,"c":1},{"x":2.88,"y":1.91,"c":3},{"x":0.56,"y":0.61,"c":2},{"x":-0.37,"y":-0.4,"c":0},{"x":0.4,"y":-1.11,"c":1},{"x":-1.3,"y":-1.41,"c":0},{"x":0.04,"y":0.23,"c":2},{"x":-0.56,"y":-0.74,"c":3},{"x":-0.87,"y":2.28,"c":2},{"x":-2.61,"y":-0.76,"c":0},{"x":-0.64,"y":2.36,"c":2},{"x":2.26,"y":1.36,"c":1},{"x":0.18,"y":-1.6,"c":1},{"x":-0.79,"y":1.36,"c":2},{"x":1.79,"y":-1.17,"c":1},{"x":0.51,"y":2.89,"c":2},{"x":-0.97,"y":-0.68,"c":0},{"x":3.26,"y":-0.96,"c":1},{"x":-1.9,"y":0.03,"c":0},{"x":1.95,"y":0.96,"c":1},{"x":0.08,"y":-2.17,"c":0},{"x":-1.89,"y":-0.11,"c":0},{"x":0.24,"y":-2.28,"c":1},{"x":3.38,"y":0.8,"c":1},{"x":-1.44,"y":0.49,"c":0},{"x":0.01,"y":-0.75,"c":0},{"x":-1.93,"y":0.5,"c":0},{"x":1.34,"y":-0.45,"c":3},{"x":-1.41,"y":-0.21,"c":0},{"x":1.6,"y":2.04,"c":2},{"x":0.43,"y":1.56,"c":2},{"x":-0.58,"y":1.84,"c":2},{"x":-1.5,"y":-0.46,"c":0},{"x":-0.94,"y":1.73,"c":2},{"x":-1.62,"y":0.78,"c":0},{"x":0.23,"y":-0.94,"c":1},{"x":2.64,"y":1.57,"c":1},{"x":-1.22,"y":2.13,"c":2},{"x":-2.4,"y":0.2,"c":0},{"x":-0.76,"y":-0.58,"c":0},{"x":-1.97,"y":-0.91,"c":0},{"x":-0.62,"y":1.13,"c":3},{"x":0.35,"y":2.25,"c":2},{"x":-0.23,"y":-1.95,"c":0},{"x":0.81,"y":-1.86,"c":1},{"x":-0.59,"y":0.14,"c":0},{"x":1.37,"y":0.51,"c":3},{"x":3.53,"y":-0.14,"c":1},{"x":3.22,"y":-1.4,"c":1},{"x":1.32,"y":-0.82,"c":1},{"x":2.44,"y":-0.24,"c":1},{"x":0.73,"y":-0.7,"c":1},{"x":0.08,"y":0.65,"c":2},{"x":-1.41,"y":1.02,"c":0},{"x":-1.28,"y":0.66,"c":0},{"x":-0.63,"y":-1.06,"c":0},{"x":-1.14,"y":-0.13,"c":0},{"x":-0.91,"y":0.69,"c":3},{"x":0.91,"y":1.74,"c":2},{"x":2.45,"y":-1.41,"c":1},{"x":1.89,"y":-0.97,"c":1},{"x":-0.75,"y":1.54,"c":2},{"x":-1.91,"y":0.14,"c":0},{"x":0.99,"y":-1.57,"c":3},{"x":-0.72,"y":-0.63,"c":0},{"x":-2.02,"y":0.01,"c":0},{"x":2.17,"y":0.31,"c":1},{"x":2.01,"y":0.91,"c":1},{"x":-1.29,"y":-0.24,"c":0},{"x":-0.72,"y":2.0,"c":2},{"x":2.42,"y":-3.4,"c":1},{"x":-1.93,"y":-0.76,"c":3},{"x":-1.29,"y":0.03,"c":0},{"x":1.19,"y":-1.95,"c":1},{"x":-1.96,"y":0.23,"c":0},{"x":-1.88,"y":0.44,"c":0},{"x":2.73,"y":-0.1,"c":1},{"x":-0.22,"y":-1.04,"c":0},{"x":-1.47,"y":-0.19,"c":0},{"x":-1.02,"y":1.37,"c":2},{"x":2.1,"y":1.12,"c":2},{"x":-3.33,"y":-0.93,"c":0},{"x":2.57,"y":-0.32,"c":1},{"x":2.01,"y":0.9,"c":1},{"x":-3.07,"y":-0.38,"c":0},{"x":0.23,"y":-3.19,"c":1},{"x":0.49,"y":-1.08,"c":1},{"x":-1.25,"y":2.47,"c":2},{"x":-2.33,"y":-0.4,"c":0},{"x":1.26,"y":-0.77,"c":3},{"x":-1.24,"y":-1.36,"c":0},{"x":0.56,"y":-1.75,"c":3},{"x":-0.6,"y":2.27,"c":2},{"x":1.92,"y":0.32,"c":1},{"x":-0.7,"y":-1.16,"c":0},{"x":-1.72,"y":0.13,"c":0},{"x":1.6,"y":1.98,"c":2},{"x":-1.68,"y":-2.25,"c":0},{"x":-0.47,"y":1.78,"c":2},{"x":1.93,"y":0.92,"c":2},{"x":-0.28,"y":2.09,"c":2},{"x":3.08,"y":-1.47,"c":1},{"x":0.57,"y":2.53,"c":2}];
+
+const C = {teal:'#1F9E89', tealBright:'#2BC4A9', ink:'#0B2B26', risk:'#E15554', warn:'#E9A23B', safe:'#3AA655', grid:'#E7EDEB', muted:'#5B6D68'};
+Chart.defaults.font.family = "'Inter',sans-serif";
+Chart.defaults.color = C.muted;
+Chart.defaults.font.size = 11.5;
+
+/* ======================= TABS ======================= */
+document.querySelectorAll('#tabs button').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('#tabs button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.view).classList.add('active');
+  });
+});
+
+/* ======================= OVERVIEW CHARTS ======================= */
+new Chart(chartContract,{type:'bar',data:{labels:['1 month','6 months','12 months'],
+  datasets:[{data:[42.3,12.5,2.4],backgroundColor:[C.risk,C.warn,C.safe],borderRadius:7,maxBarThickness:70}]},
+  options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y+'% churn'}}},
+  scales:{y:{title:{display:true,text:'Churn rate (%)'},grid:{color:C.grid}},x:{grid:{display:false}}}}});
+
+new Chart(chartCat,{type:'bar',data:{
+  labels:['Group visits','Corporate partner','Friend referral','Near location'],
+  datasets:[
+    {label:'Without',data:[33.0,33.3,31.3,39.7],backgroundColor:C.risk,borderRadius:5,maxBarThickness:34},
+    {label:'With',data:[17.3,19.4,15.8,24.1],backgroundColor:C.teal,borderRadius:5,maxBarThickness:34}]},
+  options:{plugins:{legend:{position:'bottom'}},scales:{y:{title:{display:true,text:'Churn rate (%)'},grid:{color:C.grid}},x:{grid:{display:false}}}}});
+
+new Chart(chartNum,{type:'bar',data:{
+  labels:['Lifetime (months)','Visits/wk overall','Visits/wk current','Months left on contract','Age (years)','Extra spend ($÷10)'],
+  datasets:[
+    {label:'Retained',data:[4.71,2.02,2.03,5.28,29.98,15.85],backgroundColor:C.safe,borderRadius:5,maxBarThickness:30},
+    {label:'Churned',data:[0.99,1.47,1.04,1.66,26.99,11.51],backgroundColor:C.risk,borderRadius:5,maxBarThickness:30}]},
+  options:{plugins:{legend:{position:'bottom'}},scales:{y:{grid:{color:C.grid}},x:{grid:{display:false}}}}});
+
+/* ======================= PREDICTOR ======================= */
+const FIELDS = [
+  {key:'Age',label:'Age',type:'range',min:16,max:60,step:1,def:29},
+  {key:'Contract_period',label:'Contract period',type:'select',options:[[1,'1 month'],[6,'6 months'],[12,'12 months']],def:6},
+  {key:'Lifetime',label:'Months as member',type:'range',min:0,max:24,step:1,def:4},
+  {key:'Avg_class_frequency_current_month',label:'Visits/week — this month',type:'range',min:0,max:6,step:0.1,def:1.8},
+  {key:'Avg_class_frequency_total',label:'Visits/week — overall',type:'range',min:0,max:6,step:0.1,def:1.9},
+  {key:'Avg_additional_charges_total',label:'Extra spending ($)',type:'range',min:0,max:400,step:5,def:145},
+  {key:'Month_to_end_contract',label:'Months until contract ends',type:'range',min:0,max:12,step:1,def:5},
+  {key:'Group_visits',label:'Attends group classes',type:'select',options:[[1,'Yes'],[0,'No']],def:1},
+  {key:'Promo_friends',label:'Joined via friend referral',type:'select',options:[[1,'Yes'],[0,'No']],def:0},
+  {key:'Partner',label:'Corporate partner member',type:'select',options:[[1,'Yes'],[0,'No']],def:0},
+  {key:'Near_Location',label:'Lives / works near gym',type:'select',options:[[1,'Yes'],[0,'No']],def:1},
+  {key:'Phone',label:'Phone number on file',type:'select',options:[[1,'Yes'],[0,'No']],def:1},
+  {key:'gender',label:'Gender',type:'select',options:[[1,'Male'],[0,'Female']],def:1}
+];
+const PRESETS = {
+  average:{Age:29,Contract_period:6,Lifetime:4,Avg_class_frequency_current_month:1.8,Avg_class_frequency_total:1.9,Avg_additional_charges_total:145,Month_to_end_contract:5,Group_visits:1,Promo_friends:0,Partner:0,Near_Location:1,Phone:1,gender:1},
+  loyal:{Age:33,Contract_period:12,Lifetime:12,Avg_class_frequency_current_month:2.8,Avg_class_frequency_total:2.6,Avg_additional_charges_total:220,Month_to_end_contract:9,Group_visits:1,Promo_friends:1,Partner:1,Near_Location:1,Phone:1,gender:0},
+  churner:{Age:25,Contract_period:1,Lifetime:1,Avg_class_frequency_current_month:0.5,Avg_class_frequency_total:1.2,Avg_additional_charges_total:80,Month_to_end_contract:1,Group_visits:0,Promo_friends:0,Partner:0,Near_Location:0,Phone:1,gender:1},
+  newbie:{Age:22,Contract_period:1,Lifetime:0,Avg_class_frequency_current_month:1.5,Avg_class_frequency_total:1.5,Avg_additional_charges_total:40,Month_to_end_contract:1,Group_visits:0,Promo_friends:1,Partner:0,Near_Location:1,Phone:1,gender:0}
+};
+const NAME_MAP = {Age:'Age',Contract_period:'Contract length',Lifetime:'Membership lifetime',Avg_class_frequency_current_month:'Recent attendance',Avg_class_frequency_total:'Overall attendance',Avg_additional_charges_total:'Extra spending',Month_to_end_contract:'Time left on contract',Group_visits:'Group classes',Promo_friends:'Friend referral',Partner:'Corporate partner',Near_Location:'Lives near gym',Phone:'Phone on file',gender:'Gender'};
+
+const state = {};
+const fieldGrid = document.getElementById('fieldGrid');
+FIELDS.forEach(f=>{
+  state[f.key]=f.def;
+  const w=document.createElement('div'); w.className='field';
+  if(f.type==='range'){
+    w.innerHTML=`<label for="in_${f.key}">${f.label}<span class="range-val" id="val_${f.key}">${f.def}</span></label>
+      <input type="range" id="in_${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.def}">`;
+  }else{
+    w.innerHTML=`<label for="in_${f.key}">${f.label}</label>
+      <select id="in_${f.key}">${f.options.map(o=>`<option value="${o[0]}"${o[0]==f.def?' selected':''}>${o[1]}</option>`).join('')}</select>`;
+  }
+  fieldGrid.appendChild(w);
+});
+FIELDS.forEach(f=>{
+  const el=document.getElementById('in_'+f.key);
+  el.addEventListener('input',()=>{
+    state[f.key]=parseFloat(el.value);
+    if(f.type==='range') document.getElementById('val_'+f.key).textContent=el.value;
+    document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+    predict();
+  });
+});
+document.querySelectorAll('.preset-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const p=PRESETS[btn.dataset.preset];
+    Object.entries(p).forEach(([k,v])=>{
+      state[k]=v;
+      const el=document.getElementById('in_'+k);
+      el.value=v;
+      const vv=document.getElementById('val_'+k);
+      if(vv) vv.textContent=v;
+    });
+    document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    predict();
+  });
+});
+
+const sigmoid = z=>1/(1+Math.exp(-z));
+function predict(){
+  let z=MODEL.intercept; const contribs=[];
+  MODEL.columns.forEach((col,i)=>{
+    const scaled=(state[col]-MODEL.mean[i])/MODEL.scale[i];
+    const c=scaled*MODEL.coef[i]; z+=c; contribs.push({col,c});
+  });
+  const prob=sigmoid(z), pct=Math.round(prob*100);
+  const circ=2*Math.PI*62;
+  const g=document.getElementById('gaugeFg');
+  g.style.strokeDasharray=circ;
+  g.style.strokeDashoffset=circ-(pct/100)*circ;
+  let color=C.safe, verdict='Low Risk', sub="Profile resembles the gym's loyal, retained base. Standard engagement is sufficient.";
+  if(pct>=60){color=C.risk; verdict='High Risk'; sub='Closely matches members who churned. Recommend proactive outreach within days — call, free PT session, or renewal incentive.';}
+  else if(pct>=30){color=C.warn; verdict='Moderate Risk'; sub='Some churn indicators present. Add to the watch-list and monitor attendance over the next billing cycle.';}
+  g.style.stroke=color;
+  gaugePct.textContent=pct+'%'; gaugePct.style.color=color;
+  verdictText.textContent=verdict; verdictText.style.color=color;
+  verdictSub.textContent=sub;
+
+  contribs.sort((a,b)=>Math.abs(b.c)-Math.abs(a.c));
+  const top=contribs.slice(0,4), maxAbs=Math.abs(top[0].c)||1;
+  factorList.innerHTML=top.map(t=>{
+    const up=t.c>0, w=Math.round(Math.abs(t.c)/maxAbs*100);
+    return `<div class="factor">
+      <div class="factor-head"><span class="fname">${NAME_MAP[t.col]}</span>
+      <span class="fdir ${up?'up':'down'}">${up?'▲ raises':'▼ lowers'}</span></div>
+      <div class="fbar"><span style="width:${w}%; background:${up?'#F29E9C':'#8FD9A8'};"></span></div></div>`;
+  }).join('');
+}
+predict();
+
+/* ======================= MODELS ======================= */
+const names=Object.keys(METRICS);
+modelTable.innerHTML = `<thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-score</th></tr></thead><tbody>`+
+  names.map(n=>{const m=METRICS[n]; const top=m.f1>=.84;
+    return `<tr><td class="model-name">${n}${top?'<span class="badge">Top performer</span>':''}</td>
+    <td>${(m.accuracy*100).toFixed(1)}%</td><td>${(m.precision*100).toFixed(1)}%</td>
+    <td>${(m.recall*100).toFixed(1)}%</td><td>${(m.f1*100).toFixed(1)}%</td></tr>`;}).join('')+`</tbody>`;
+
+new Chart(chartModels,{type:'bar',data:{labels:['Accuracy','Precision','Recall','F1'],
+  datasets:names.map((n,i)=>({label:n,data:['accuracy','precision','recall','f1'].map(k=>METRICS[n][k]*100),
+    backgroundColor:[C.teal,C.warn,C.ink][i],borderRadius:5,maxBarThickness:26}))},
+  options:{plugins:{legend:{position:'bottom'}},scales:{y:{min:70,max:100,grid:{color:C.grid},title:{display:true,text:'%'}},x:{grid:{display:false}}}}});
+
+const fiSorted=Object.entries(IMPORTANCE);
+new Chart(chartImportance,{type:'bar',data:{labels:fiSorted.map(x=>x[0]),
+  datasets:[{data:fiSorted.map(x=>x[1]),backgroundColor:fiSorted.map((x,i)=>i<3?C.teal:'#A8CFC8'),borderRadius:4}]},
+  options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:C.grid}},y:{grid:{display:false},ticks:{font:{size:10,family:"'JetBrains Mono',monospace"}}}}}});
+
+cmGrid.innerHTML = names.map(n=>{
+  const [[tn,fp],[fn,tp]]=METRICS[n].cm;
+  return `<div>
+    <div style="font-weight:600; font-size:13px; margin-bottom:6px; font-family:'Space Grotesk',sans-serif;">${n}</div>
+    <div class="cm-grid">
+      <div></div><div class="cm-toplbl">Pred. stay</div><div class="cm-toplbl">Pred. churn</div>
+      <div class="cm-lbl">Stayed</div>
+      <div class="cm-cell" style="background:var(--safe-dim); color:#1E5C31;">${tn}<small>true neg</small></div>
+      <div class="cm-cell" style="background:var(--warn-dim); color:#8A5E14;">${fp}<small>false pos</small></div>
+      <div class="cm-lbl">Churned</div>
+      <div class="cm-cell" style="background:var(--risk-dim); color:#9A2E2D;">${fn}<small>false neg</small></div>
+      <div class="cm-cell" style="background:var(--safe-dim); color:#1E5C31;">${tp}<small>true pos</small></div>
+    </div></div>`;
+}).join('');
+
+/* ======================= SEGMENTS ======================= */
+new Chart(chartElbow,{type:'line',data:{labels:ELBOW.map(e=>e.k),
+  datasets:[{data:ELBOW.map(e=>e.inertia),borderColor:C.teal,backgroundColor:C.teal,pointRadius:ELBOW.map(e=>e.k===4?6:3.5),pointBackgroundColor:ELBOW.map(e=>e.k===4?C.risk:C.teal),tension:.25}]},
+  options:{plugins:{legend:{display:false},tooltip:{callbacks:{title:i=>'k = '+i[0].label}}},
+  scales:{y:{title:{display:true,text:'Inertia (WCSS)'},grid:{color:C.grid}},x:{title:{display:true,text:'Number of clusters (k)'},grid:{display:false}}}}});
+
+new Chart(chartSil,{type:'line',data:{labels:ELBOW.map(e=>e.k),
+  datasets:[{data:ELBOW.map(e=>e.silhouette),borderColor:C.ink,backgroundColor:C.ink,pointRadius:ELBOW.map(e=>e.k===4?6:3.5),pointBackgroundColor:ELBOW.map(e=>e.k===4?C.risk:C.ink),tension:.25}]},
+  options:{plugins:{legend:{display:false},tooltip:{callbacks:{title:i=>'k = '+i[0].label}}},
+  scales:{y:{title:{display:true,text:'Silhouette score'},grid:{color:C.grid}},x:{title:{display:true,text:'Number of clusters (k)'},grid:{display:false}}}}});
+
+const SEG_META = {
+  0:{title:'High-Risk New Members', cls:'hot', action:'<b>Priority target.</b> Enrol in 60-day onboarding, assign trainer check-ins, push contract upgrade at first renewal.'},
+  1:{title:'Loyal Committed Members', cls:'', action:'<b>Protect &amp; reward.</b> Loyalty perks and referral incentives — they recruit the next loyal cohort.'},
+  2:{title:'Engaged Regulars', cls:'', action:'<b>Convert commitment.</b> High attendance but short contracts — offer 6/12-month upgrade discounts.'},
+  3:{title:'At-Risk Average Members', cls:'warm', action:'<b>Monitor.</b> Watch attendance monthly; invite to group classes to build social ties.'}
+};
+const segColors=[C.risk,C.safe,C.teal,C.warn];
+segGrid.innerHTML = CLUSTERS.map(c=>{
+  const m=SEG_META[c.id], pct=(c.Churn*100).toFixed(0);
+  const bg=c.Churn>=.4?'var(--risk-dim)':c.Churn<=.1?'var(--safe-dim)':'var(--warn-dim)';
+  const fg=c.Churn>=.4?'var(--risk)':c.Churn<=.1?'var(--safe)':'#8A5E14';
+  return `<div class="seg-card ${m.cls}">
+    <div class="seg-title">${m.title}</div>
+    <div class="seg-size">cluster ${c.id} · ${c.Size.toLocaleString()} members</div>
+    <div class="seg-metric"><span>Avg contract</span><span class="v">${c.Contract_period} mo</span></div>
+    <div class="seg-metric"><span>Avg lifetime</span><span class="v">${c.Lifetime} mo</span></div>
+    <div class="seg-metric"><span>Visits/week</span><span class="v">${c.Freq}</span></div>
+    <div class="seg-metric"><span>Avg age</span><span class="v">${c.Age}</span></div>
+    <div class="seg-metric"><span>Group classes</span><span class="v">${(c.Group*100).toFixed(0)}%</span></div>
+    <div class="seg-metric"><span>Friend referral</span><span class="v">${(c.Promo*100).toFixed(0)}%</span></div>
+    <span class="churn-tag" style="background:${bg}; color:${fg};">${pct}% churn</span>
+    <div class="seg-action">${m.action}</div>
+  </div>`;
+}).join('');
+
+const byCluster=[0,1,2,3].map(k=>SCATTER.filter(p=>p.c===k).map(p=>({x:p.x,y:p.y})));
+new Chart(chartScatter,{type:'scatter',data:{
+  datasets:byCluster.map((pts,i)=>({label:SEG_META[i].title,data:pts,backgroundColor:segColors[i]+'99',pointRadius:3.5,borderWidth:0}))},
+  options:{plugins:{legend:{position:'bottom'}},
+  scales:{x:{title:{display:true,text:'Principal component 1'},grid:{color:C.grid}},y:{title:{display:true,text:'Principal component 2'},grid:{color:C.grid}}}}});
+
+/* ======================= RECOMMENDATIONS ======================= */
+const RECS=[
+  {t:'Launch a 60-day onboarding programme',
+   p:'Structured first two months for every new member: goal-setting session, personal workout plan, and trainer check-ins at weeks 2, 4, and 8. Churned members averaged only ~1 month of lifetime — the battle is won or lost at the start.',
+   ev:['Lifetime = top predictor (27%)','Churner avg lifetime: 0.99 mo']},
+  {t:'Deploy an attendance early-warning system',
+   p:'Score all members weekly with the trained model. When predicted risk crosses 60% or attendance falls below 1 visit/week, trigger automatic outreach: a personal message, free PT session, or class invitation.',
+   ev:['Recent attendance = 2nd predictor (17%)','Model catches ~80% of churners']},
+  {t:'Incentivise longer contracts at renewal',
+   p:'Offer meaningful discounts for upgrading from monthly to 6- or 12-month plans, especially targeting the Engaged Regulars segment — high attendance, short contracts, ready to commit.',
+   ev:['1-mo churn 42.3% vs 12-mo 2.4%','Cluster 2: engaged but uncommitted']},
+  {t:'Anchor members socially',
+   p:'Free group-class trial for every solo joiner, expanded bring-a-friend rewards, and more corporate partnership deals. Social ties consistently halve churn across every factor measured.',
+   ev:['Group visits: 33.0% → 17.3% churn','Friend referral: 31.3% → 15.8%']},
+  {t:'Target retention budget by segment',
+   p:'Stop blanket marketing. Concentrate retention spending on the High-Risk New Members segment (1,470 members, ~56% churn) where each ringgit of retention effort has the highest expected return.',
+   ev:['Cluster 0 churns at 2× gym average','37% of all members are in this segment']}
+];
+recList.innerHTML = RECS.map((r,i)=>`
+  <div class="rec-card">
+    <div class="rec-num">${String(i+1).padStart(2,'0')}</div>
+    <div><h3>${r.t}</h3><p>${r.p}</p>${r.ev.map(e=>`<span class="evidence">${e}</span>`).join('')}</div>
+  </div>`).join('');
+</script>
+</body>
+</html>
